@@ -1,10 +1,89 @@
 # Klipper 断电续打（PLR）
 
-**当前版本：1.1.0**（以仓库根目录 [`VERSION`](./VERSION) 为准；发版时请同步修改。）
+**适用于标准 Klipper 的断电续打（PLR）插件：断电或关机后保存可恢复状态，重启后从 G 代码断点继续打印。**
+
+[![GitHub stars](https://img.shields.io/github/stars/zhangbo010/klipper-power-loss-resume?style=social)](https://github.com/zhangbo010/klipper-power-loss-resume/stargazers)
+[![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![GitHub last commit](https://img.shields.io/github/last-commit/zhangbo010/klipper-power-loss-resume)](https://github.com/zhangbo010/klipper-power-loss-resume/commits)
+
+<p align="center">
+  <a href="docs/SKILL.md">技术说明（SKILL）</a> ·
+  <a href="docs/nginx-generic/README.md">通用 nginx 双 UI</a> ·
+  <a href="docs/nginx-flyos/TROUBLESHOOTING.md">网页端排障</a>
+</p>
+
+---
+
+## 功能概览
+
+- **断电续打**：在断电、关机键、Klipper shutdown 与部分异常路径下保存可恢复状态，重启后从 G 代码断点位置继续打印。
+- **标准 Klipper 适配**：适用于通过 KIAUH、官方脚本或各发行版安装的标准 Klipper，**不需要 FlyOS**。
+- **一键交互安装**：`bash install.sh` 自动执行 `ensure-psutil`、确认路径、安装 Klipper 插件，并可选择 KlipperScreen 与 Mainsail / Fluidd。
+- **自带弹窗前端**：仓库包含 `web/mainsail`、`web/fluidd` 定制静态资源与 KlipperScreen 相关补丁。
+- **双 UI 同机切换**：`/m/` 与 `/f/` 用「两个独立 UI 后端端口 + 80 路径分流」实现，`install/install-nginx-dual-ui.sh` 可为常见 Klipper 主机生成配置。
+- **离线 psutil wheel**：`vendor/psutil` 提供 Linux x86_64 / aarch64 的离线 wheel，`install/ensure-psutil.sh` 优先离线安装。
+- **Moonraker 无需补丁**：通过 `list_endpoints` 动态注册 `power_loss_resume` 的 webhooks。
+- **排障资料齐备**：`install/diagnose-web-ui.sh`、`docs/nginx-flyos/TROUBLESHOOTING.md` 与 `docs/SKILL.md`。
+
+---
+
+## 支持状态
+
+当前版本：**1.1.0**（见 [VERSION](VERSION)；仓库暂无 GitHub Release）。
+
+| 形态 | 状态 | 说明 |
+|---|---|---|
+| 标准 Klipper（KIAUH / 官方脚本 / 发行版） | 支持 | 不需要 FlyOS；打印机主机需已安装 Klipper（含 `klippy/extras`） |
+| Moonraker | 无需补丁 | 通过 `list_endpoints` 动态注册 webhooks |
+| Mainsail / Fluidd | 需定制前端 | 仓库含 `web/mainsail`、`web/fluidd`；部署后用 Ctrl+F5 强刷缓存 |
+| KlipperScreen | 可选 | 仓库含 `klipperscreen/` 相关补丁；交互安装可选 |
+| psutil 离线 wheel | 支持 Linux x86_64 / aarch64 | `vendor/psutil/*.whl`；`ensure-psutil.sh` 优先离线安装 |
+| nginx 双 UI | 支持 | `install/install-nginx-dual-ui.sh`，`/m/` 与 `/f/` 同机切换 |
+
+> 依据原 README 与 `docs/SKILL.md` 所述，未独立复核。
+
+---
+
+## 快速开始
+
+前提：打印机主机上已安装 Klipper（常见目录 `~/klipper`，含 `klippy/extras`）；建议使用 Moonraker 时的默认 `printer_data/config`（脚本会尝试自动探测）。
+
+```bash
+git clone https://github.com/zhangbo010/klipper-power-loss-resume.git
+cd klipper-power-loss-resume
+bash install.sh
+# 或: chmod +x install.sh && ./install.sh
+```
+
+交互安装会**自动 `ensure-psutil`** → **确认 Klipper / `printer_data` 路径** → **安装 Klipper 插件** → **可选 KlipperScreen** → **可选部署 Mainsail/Fluidd** → 自动收尾。装完**仍需你核对** `plr.cfg`（`power_pin` 可选；无专用引脚时可不写），浏览器缓存请本地 **Ctrl+F5**。
+
+详细步骤、命令行安装与排错见下文「使用指南」；实现与接口说明见 [docs/SKILL.md](docs/SKILL.md)。
+
+---
+
+## 技术栈
+
+| 类别 | 技术 |
+|---|---|
+| 打印固件 | Klipper（`klippy/extras` 扩展：`power_loss_resume.py`、修改版 `virtual_sdcard.py`） |
+| API 服务 | Moonraker（`list_endpoints` 自动注册 webhooks） |
+| 网页前端 | Mainsail、Fluidd（仓库内定制静态资源） |
+| 触屏界面 | KlipperScreen（补丁） |
+| 反向代理 | nginx（双 UI 路径分流 `/m/`、`/f/`） |
+| 脚本 | Bash（`install.sh`、`install/*.sh`） |
+| 运行依赖 | Python `psutil`（`vendor/psutil` 离线 wheel，Linux x86_64 / aarch64） |
+
+---
+
+## 使用指南
+
+### 当前版本与适用范围
+
+**当前版本：1.1.0**（以仓库根目录 [`VERSION`](VERSION) 为准；发版时请同步修改。）
 
 适用于已通过 **KIAUH**、官方脚本或各发行版安装的 **标准 Klipper**（**不需要** FlyOS）。可与 **Moonraker** 及定制 **Mainsail / Fluidd** 前端配合；详见 `docs/SKILL.md`。
 
-## 安装方法
+安装方法如下。
 
 ### 前提
 
@@ -120,9 +199,7 @@ sudo systemctl restart klipper
 
 在网页或控制台执行 **`FIRMWARE_RESTART`** / **`RESTART`** 重新加载。
 
----
-
-## 仓库目录说明（终端用户）
+### 仓库目录说明（终端用户）
 
 | 路径 | 说明 |
 |------|------|
@@ -139,24 +216,20 @@ sudo systemctl restart klipper
 
 **Moonraker** 无需补丁。
 
----
+### 维护者：Git 打包工具（仅 Bash）
 
-# 维护者：Git 打包工具（仅 Bash）
-
-**→ 推到 GitHub 新项目**：见 **`GITHUB_NEW_PROJECT.md`**。
-
----
+**→ 推到 GitHub 新项目**：见 **[`GITHUB_NEW_PROJECT.md`](GITHUB_NEW_PROJECT.md)**。
 
 本仓库根目录已包含 **`klipper/`**、**`klipperscreen/`**、**`config/`**，可在**标准 Klipper** 机器上 **`git clone` 后**直接执行 `install/install-klipper.sh`（详见 **`README.template.md`** 生成的说明，或与 GitHub 上 **README** 主文档同步）。
 
 **维护者**：若需从完整 FlyOS `data/` 重新生成发行目录，仍可使用 **`build.sh`** 得到 **`out/klipper-plr-kit/`**。
 
-## 运行环境（仅维护者）
+#### 运行环境（仅维护者）
 
 - **Linux / macOS / Git Bash / WSL**
 - 当前工作副本须为含 `data/klipper`、`data/KlipperScreen` 的 FlyOS **rootfs** 根目录下的 `packaging/plr-git-kit/`，或通过 **`FLYOS_ROOT`** 指向该 rootfs 根。
 
-## 用法
+#### 用法
 
 ```bash
 cd packaging/plr-git-kit
@@ -183,8 +256,67 @@ git push -u origin main
 
 详见 **`PUBLISH_GITHUB.md`**。
 
-## 输出物
+#### 输出物
 
 `README.md`（自 `README.template.md`）、`LICENSE`、`PUBLISH_GITHUB.md`、安装脚本与源码树；**与终端用户在 GitHub 上克隆的仓库内容一致**。
-# GitHub 连通性测试 Wed Apr 29 07:34:36 CST 2026
-# GitHub 连通性测试 Wed Apr 29 07:34:45 CST 2026
+
+---
+
+## 贡献
+
+欢迎通过 [Issues](https://github.com/zhangbo010/klipper-power-loss-resume/issues) 反馈问题，或提交 Pull Request。仓库自带无需 Klipper 的静态测试，可在仓库根目录运行：
+
+```bash
+python3 tests/test_plr_static.py -v
+python3 tests/run_plr_autotest.py
+```
+
+提交改动时，请说明机型、Klipper 版本、改动范围与验证结果。
+
+---
+
+## 许可证
+
+本仓库以 **GPLv3** 发布，见 [LICENSE](LICENSE)。`klipper/klippy/extras/power_loss_resume.py` 版权归 Copyright (C) 2024 Xiaok（见文件头）；`virtual_sdcard.py` 派生自 Klipper（Copyright (C) Kevin O'Connor et al.）并含 FlyOS 修改，详见 Klipper COPYING。
+
+完整许可证正文见 <https://www.gnu.org/licenses/gpl-3.0.txt>；其他文件（KlipperScreen 片段、安装脚本、文档）除文件头另有说明外，按 GPLv3 随上述分发。
+
+---
+
+## 作者
+
+[zhangbo010](https://github.com/zhangbo010)
+
+---
+
+## 贡献者
+
+<a href="https://github.com/zhangbo010/klipper-power-loss-resume/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=zhangbo010/klipper-power-loss-resume" alt="贡献者" />
+</a>
+
+---
+
+## 安全致谢
+
+如发现安全问题，请通过 [GitHub Security Advisories](https://github.com/zhangbo010/klipper-power-loss-resume/security/advisories/new) 向维护者负责披露，勿在公开 Issue 中直接贴出可利用细节。
+
+---
+
+<p align="center">
+  <a href="https://github.com/zhangbo010/klipper-power-loss-resume">GitHub 仓库</a> ·
+  <a href="https://github.com/zhangbo010/klipper-power-loss-resume/issues">Issues</a> ·
+  <a href="docs/SKILL.md">技术说明</a>
+</p>
+
+---
+
+## 星标历史
+
+<a href="https://star-history.com/#zhangbo010/klipper-power-loss-resume&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=zhangbo010/klipper-power-loss-resume&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=zhangbo010/klipper-power-loss-resume&type=Date" />
+    <img alt="星标历史" src="https://api.star-history.com/svg?repos=zhangbo010/klipper-power-loss-resume&type=Date" />
+  </picture>
+</a>
